@@ -38,6 +38,12 @@ jobs:
           test -f src-tauri/icons/32x32.png
           ls -la src src-tauri/src src-tauri/src/tools src-tauri/icons
 
+      - name: Cargo test (security + tools)
+        working-directory: src-tauri
+        env:
+          RUST_BACKTRACE: "1"
+        run: cargo test --lib -- --nocapture
+
       - name: Build Tauri
         working-directory: .
         env:
