@@ -1,0 +1,32 @@
+# Secrets — nunca versionar
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+
+# Rust / Tauri
+src-tauri/target/
+target/
+Cargo.lock
+
+# Node
+node_modules/
+dist/
+.npm
+package-lock.json
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+*.swp
+.idea/
+.vscode/
+*.iml
+
+# Build artifacts
+*.exe
+*.msi
+*.dmg
+*.AppImage
+src-tauri/WixTools/
