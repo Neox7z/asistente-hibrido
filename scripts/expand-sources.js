@@ -18,38 +18,37 @@ if (tarParts.length) {
   fs.writeFileSync(tarPath, buf);
   try {
     execSync(`tar -xzf "${tarPath}" -C "${root}"`, { stdio: "inherit" });
-    console.log("extracted tar sources");
+    console.log("extracted tar sources (" + tarParts.length + " parts)");
   } catch (e) {
     console.error("tar extract failed", e.message);
-  }
-}
-
-const mapping = {
-  "styles": "src/styles.css",
-  "mainjs": "src/main.js",
-  "llm": "src-tauri/src/llm.rs",
-  "files": "src-tauri/src/tools/files.rs",
-};
-if (fs.existsSync(partsDir)) {
-  for (const [key, rel] of Object.entries(mapping)) {
-    let j = 0, b64 = "";
-    while (fs.existsSync(path.join(partsDir, `${key}.${j}.b64`))) {
-      b64 += fs.readFileSync(path.join(partsDir, `${key}.${j}.b64`), "utf8").trim();
-      j++;
-    }
-    if (b64) {
-      const out = path.join(root, rel);
-      fs.mkdirSync(path.dirname(out), { recursive: true });
-      fs.writeFileSync(out, Buffer.from(b64, "base64"));
-      console.log("parts wrote", rel);
-    }
+    process.exit(1);
   }
 }
 
 const iconsDir = path.join(root, "src-tauri", "icons");
 fs.mkdirSync(iconsDir, { recursive: true });
-const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==", "base64");
-for (const name of ["32x32.png", "128x128.png", "128x128@2x.png", "icon.ico", "icon.icns"]) {
-  fs.writeFileSync(path.join(iconsDir, name), png);
+const buf = Buffer.from(
+  "iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAANElEQVR42u3OMQEAAAjDMMC/52ECvhBI0N3RAilSpEiRIkWKFClSpEiRIkWKFClSpEiRIkX6D4gAAQD0AJq5AAAAAElFTkSuQmCC",
+  "base64"
+);
+for (const name of ["32x32.png", "128x128.png", "128x128@2x.png", "icon.png", "icon.ico", "icon.icns"]) {
+  fs.writeFileSync(path.join(iconsDir, name), buf);
 }
-console.log("done");
+console.log("icons ok");
+
+const need = [
+  "src/index.html",
+  "src/main.js",
+  "src/styles.css",
+  "src-tauri/src/llm.rs",
+  "src-tauri/src/tools/files.rs",
+];
+for (const rel of need) {
+  const p = path.join(root, rel);
+  if (!fs.existsSync(p)) {
+    console.error("MISSING after expand:", rel);
+    process.exit(1);
+  }
+  console.log("ok", rel, fs.statSync(p).size);
+}
+console.log("expand done");

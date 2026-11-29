@@ -4,24 +4,23 @@
   "version": "0.1.0",
   "identifier": "com.asistente.escritorio",
   "build": {
-    "beforeDevCommand": "",
+    "frontendDist": "../src",
     "devUrl": "http://localhost:1420",
-    "beforeBuildCommand": "",
-    "frontendDist": "../src"
+    "beforeDevCommand": "",
+    "beforeBuildCommand": "node scripts/expand-sources.js"
   },
   "app": {
     "withGlobalTauri": true,
     "windows": [
       {
-        "title": "Asistente de Escritorio Híbrido",
+        "label": "main",
+        "title": "Asistente de Escritorio Hibrido",
         "width": 1100,
         "height": 750,
         "minWidth": 900,
         "minHeight": 600,
         "resizable": true,
         "fullscreen": false,
-        "decorations": true,
-        "transparent": false,
         "center": true
       }
     ],
@@ -38,12 +37,7 @@
       "icons/128x128@2x.png",
       "icons/icon.icns",
       "icons/icon.ico"
-    ],
-    "windows": {
-      "certificateThumbprint": null,
-      "digestAlgorithm": "sha256",
-      "timestampUrl": ""
-    }
+    ]
   },
   "plugins": {}
 }
