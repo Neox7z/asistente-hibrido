@@ -3,7 +3,8 @@ use scraper::{Html, Selector};
 use std::time::Duration;
 
 const MAX_CONTENT_CHARS_PER_SOURCE: usize = 2500;
-const USER_AGENT: &str = "Mozilla/5.0 (compatible; AsistenteHibrido/0.1; +https://github.com/Neox7z/asistente-hibrido)";
+const USER_AGENT: &str =
+    "Mozilla/5.0 (compatible; AsistenteHibrido/0.1; +https://github.com/Neox7z/asistente-hibrido)";
 
 pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> String {
     let max = max_resultados.clamp(1, 8);
@@ -28,38 +29,42 @@ pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> Strin
         Err(e) => return format!("Error de red al buscar: {}", e),
     };
 
-    let document = Html::parse_document(&html);
-    let result_sel = match Selector::parse("div.result") {
-        Ok(s) => s,
-        Err(_) => return "No se pudo parsear resultados de busqueda.".to_string(),
-    };
-    let title_sel = Selector::parse("a.result__a").ok();
-    let snippet_sel = Selector::parse("a.result__snippet, div.result__snippet").ok();
+    // Parse synchronously and drop Html before any further awaits (Html is !Send).
+    let sources: Vec<(String, String, String)> = {
+        let document = Html::parse_document(&html);
+        let result_sel = match Selector::parse("div.result") {
+            Ok(s) => s,
+            Err(_) => return "No se pudo parsear resultados de busqueda.".to_string(),
+        };
+        let title_sel = Selector::parse("a.result__a").ok();
+        let snippet_sel = Selector::parse("a.result__snippet, div.result__snippet").ok();
 
-    let mut sources: Vec<(String, String, String)> = Vec::new();
-    for result in document.select(&result_sel).take(max) {
-        let title = title_sel
-            .as_ref()
-            .and_then(|s| result.select(s).next())
-            .map(|e| e.text().collect::<String>().trim().to_string())
-            .unwrap_or_else(|| "(sin titulo)".to_string());
-        let raw_url = title_sel
-            .as_ref()
-            .and_then(|s| result.select(s).next())
-            .and_then(|e| e.value().attr("href"))
-            .unwrap_or("")
-            .to_string();
-        let url = decode_ddg_url(&raw_url);
-        let snippet = snippet_sel
-            .as_ref()
-            .and_then(|s| result.select(s).next())
-            .map(|e| e.text().collect::<String>().trim().to_string())
-            .unwrap_or_default();
+        let mut sources = Vec::new();
+        for result in document.select(&result_sel).take(max) {
+            let title = title_sel
+                .as_ref()
+                .and_then(|s| result.select(s).next())
+                .map(|e| e.text().collect::<String>().trim().to_string())
+                .unwrap_or_else(|| "(sin titulo)".to_string());
+            let raw_url = title_sel
+                .as_ref()
+                .and_then(|s| result.select(s).next())
+                .and_then(|e| e.value().attr("href"))
+                .unwrap_or("")
+                .to_string();
+            let url = decode_ddg_url(&raw_url);
+            let snippet = snippet_sel
+                .as_ref()
+                .and_then(|s| result.select(s).next())
+                .map(|e| e.text().collect::<String>().trim().to_string())
+                .unwrap_or_default();
 
-        if !url.is_empty() && (url.starts_with("http://") || url.starts_with("https://")) {
-            sources.push((title, url, snippet));
+            if !url.is_empty() && (url.starts_with("http://") || url.starts_with("https://")) {
+                sources.push((title, url, snippet));
+            }
         }
-    }
+        sources
+    };
 
     if sources.is_empty() {
         return "No se encontraron resultados en DuckDuckGo.".to_string();
@@ -77,7 +82,7 @@ pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> Strin
         if text.is_empty() {
             text = snippet.clone();
         }
-        if text.len() > MAX_CONTENT_CHARS_PER_SOURCE {
+        if text.chars().count() > MAX_CONTENT_CHARS_PER_SOURCE {
             text = text.chars().take(MAX_CONTENT_CHARS_PER_SOURCE).collect();
             text.push('\u{2026}');
         }
@@ -88,7 +93,7 @@ pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> Strin
             title,
             url,
             text,
-            "\u{2500}".repeat(50)
+            "-".repeat(40)
         ));
     }
 
@@ -111,6 +116,7 @@ fn decode_ddg_url(raw: &str) -> String {
 }
 
 fn extract_main_text(html: &str) -> String {
+    // Html is used only inside this sync function — never held across await.
     let mut cleaned = html.to_string();
     for tag in &["script", "style", "nav", "footer", "noscript", "header", "aside"] {
         let open = format!("<{}", tag);
