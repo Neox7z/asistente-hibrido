@@ -1,19 +1,20 @@
 use crate::security::{resolve_safe_path, safe_move, is_path_allowed};
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::PathBuf;
+use std::process::Command;
 
 pub fn organizar_carpeta(ruta: &str, ejecutar: bool) -> String {
     let path = match resolve_safe_path(ruta) {
         Ok(p) => p,
-        Err(e) => return format!("❌ Ruta no permitida: {}", e),
+        Err(e) => return format!("Ruta no permitida: {}", e),
     };
     if !path.is_dir() {
-        return format!("❌ No es una carpeta: {}", path.display());
+        return format!("No es una carpeta: {}", path.display());
     }
 
     let entries = match fs::read_dir(&path) {
         Ok(e) => e,
-        Err(e) => return format!("❌ No se pudo leer la carpeta: {}", e),
+        Err(e) => return format!("No se pudo leer la carpeta: {}", e),
     };
 
     let mut moves: Vec<(PathBuf, PathBuf)> = Vec::new();
@@ -47,7 +48,7 @@ pub fn organizar_carpeta(ruta: &str, ejecutar: bool) -> String {
 
     if moves.is_empty() {
         return format!(
-            "ℹ️ No hay archivos para organizar en {} (omitidos: {})",
+            "No hay archivos para organizar en {} (omitidos: {})",
             path.display(),
             skipped
         );
@@ -59,10 +60,10 @@ pub fn organizar_carpeta(ruta: &str, ejecutar: bool) -> String {
             moves.len()
         ));
         for (s, d) in moves.iter().take(30) {
-            preview.push_str(&format!("  {} → {}\n", s.display(), d.display()));
+            preview.push_str(&format!("  {} -> {}\n", s.display(), d.display()));
         }
         if moves.len() > 30 {
-            preview.push_str(&format!("  ... y {} más\n", moves.len() - 30));
+            preview.push_str(&format!("  ... y {} mas\n", moves.len() - 30));
         }
         preview.push_str("\nConfirma con ejecutar=true para aplicar.");
         return preview;
@@ -75,23 +76,23 @@ pub fn organizar_carpeta(ruta: &str, ejecutar: bool) -> String {
         if let Some(parent) = dest.parent() {
             if let Err(e) = fs::create_dir_all(parent) {
                 err += 1;
-                log.push_str(&format!("❌ mkdir {}: {}\n", parent.display(), e));
+                log.push_str(&format!("mkdir {}: {}\n", parent.display(), e));
                 continue;
             }
         }
         match safe_move(src, dest) {
             Ok(()) => {
                 ok += 1;
-                log.push_str(&format!("✅ {} → {}\n", src.display(), dest.display()));
+                log.push_str(&format!("OK {} -> {}\n", src.display(), dest.display()));
             }
             Err(e) => {
                 err += 1;
-                log.push_str(&format!("❌ {} → {}: {}\n", src.display(), dest.display(), e));
+                log.push_str(&format!("ERR {} -> {}: {}\n", src.display(), dest.display(), e));
             }
         }
     }
     format!(
-        "Organización terminada: {} ok, {} error, {} omitidos\n{}",
+        "Organizacion terminada: {} ok, {} error, {} omitidos\n{}",
         ok, err, skipped, log
     )
 }
@@ -99,7 +100,7 @@ pub fn organizar_carpeta(ruta: &str, ejecutar: bool) -> String {
 pub fn buscar_archivo(nombre: &str, raiz: &str) -> String {
     let root = match resolve_safe_path(raiz) {
         Ok(p) => p,
-        Err(e) => return format!("❌ Ruta no permitida: {}", e),
+        Err(e) => return format!("Ruta no permitida: {}", e),
     };
     let needle = nombre.to_lowercase();
     let mut found: Vec<String> = Vec::new();
@@ -129,10 +130,10 @@ pub fn buscar_archivo(nombre: &str, raiz: &str) -> String {
         }
     }
     if found.is_empty() {
-        format!("📄 No se encontraron archivos con '{}'", nombre)
+        format!("No se encontraron archivos con '{}'", nombre)
     } else {
         format!(
-            "📄 {} resultados para '{}':\n{}",
+            "{} resultados para '{}':\n{}",
             found.len(),
             nombre,
             found.join("\n")
@@ -143,10 +144,10 @@ pub fn buscar_archivo(nombre: &str, raiz: &str) -> String {
 pub fn listar_directorio(ruta: &str) -> String {
     let path = match resolve_safe_path(ruta) {
         Ok(p) => p,
-        Err(e) => return format!("❌ Ruta no permitida: {}", e),
+        Err(e) => return format!("Ruta no permitida: {}", e),
     };
     if !path.is_dir() {
-        return format!("❌ No es una carpeta: {}", path.display());
+        return format!("No es una carpeta: {}", path.display());
     }
     let mut lines = Vec::new();
     match fs::read_dir(&path) {
@@ -157,10 +158,10 @@ pub fn listar_directorio(ruta: &str) -> String {
                 lines.push(format!("{} {}", kind, p.display()));
             }
         }
-        Err(e) => return format!("❌ Error: {}", e),
+        Err(e) => return format!("Error: {}", e),
     }
     if lines.is_empty() {
-        format!("Carpeta vacía: {}", path.display())
+        format!("Carpeta vacia: {}", path.display())
     } else {
         format!("Contenido de {}:\n{}", path.display(), lines.join("\n"))
     }
@@ -169,10 +170,10 @@ pub fn listar_directorio(ruta: &str) -> String {
 pub fn leer_archivo(ruta: &str, max_bytes: usize) -> String {
     let path = match resolve_safe_path(ruta) {
         Ok(p) => p,
-        Err(e) => return format!("❌ Ruta no permitida: {}", e),
+        Err(e) => return format!("Ruta no permitida: {}", e),
     };
     if !path.is_file() {
-        return format!("❌ No es un archivo: {}", path.display());
+        return format!("No es un archivo: {}", path.display());
     }
     match fs::read(&path) {
         Ok(bytes) => {
@@ -185,32 +186,75 @@ pub fn leer_archivo(ruta: &str, max_bytes: usize) -> String {
                         s
                     }
                 }
-                Err(_) => format!("❌ El archivo no es texto UTF-8 válido"),
+                Err(_) => format!("El archivo no es texto UTF-8 valido"),
             }
         }
-        Err(e) => format!("❌ No se pudo leer: {}", e),
+        Err(e) => format!("No se pudo leer: {}", e),
     }
 }
 
 pub fn escribir_archivo(ruta: &str, contenido: &str, dry_run: bool) -> String {
     let path = match resolve_safe_path(ruta) {
         Ok(p) => p,
-        Err(e) => return format!("❌ Ruta no permitida: {}", e),
+        Err(e) => return format!("Ruta no permitida: {}", e),
     };
     if dry_run {
         return format!(
-            "Dry-run: se escribirían {} bytes en {}",
+            "Dry-run: se escribirian {} bytes en {}",
             contenido.len(),
             path.display()
         );
     }
     if let Some(parent) = path.parent() {
         if let Err(e) = fs::create_dir_all(parent) {
-            return format!("❌ No se pudo crear carpeta padre: {}", e);
+            return format!("No se pudo crear carpeta padre: {}", e);
         }
     }
     match fs::write(&path, contenido) {
-        Ok(()) => format!("✅ Escrito {} bytes en {}", contenido.len(), path.display()),
-        Err(e) => format!("❌ Error al escribir: {}", e),
+        Ok(()) => format!("Escrito {} bytes en {}", contenido.len(), path.display()),
+        Err(e) => format!("Error al escribir: {}", e),
+    }
+}
+
+/// Abre un archivo con la app predeterminada del sistema (solo rutas permitidas).
+pub fn abrir_archivo(ruta: &str) -> String {
+    let path = match resolve_safe_path(ruta) {
+        Ok(p) => p,
+        Err(e) => return format!("Ruta no permitida: {}", e),
+    };
+    if !path.exists() {
+        return format!("No existe: {}", path.display());
+    }
+
+    #[cfg(target_os = "windows")]
+    {
+        return match Command::new("cmd")
+            .args(["/C", "start", "", &path.to_string_lossy()])
+            .spawn()
+        {
+            Ok(_) => format!("Abierto: {}", path.display()),
+            Err(e) => format!("No se pudo abrir: {}", e),
+        };
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        return match Command::new("open").arg(&path).spawn() {
+            Ok(_) => format!("Abierto: {}", path.display()),
+            Err(e) => format!("No se pudo abrir: {}", e),
+        };
+    }
+
+    #[cfg(target_os = "linux")]
+    {
+        return match Command::new("xdg-open").arg(&path).spawn() {
+            Ok(_) => format!("Abierto: {}", path.display()),
+            Err(e) => format!("No se pudo abrir: {}", e),
+        };
+    }
+
+    #[cfg(not(any(target_os = "windows", target_os = "macos", target_os = "linux")))]
+    {
+        format!("Plataforma no soportada para abrir archivos")
     }
 }

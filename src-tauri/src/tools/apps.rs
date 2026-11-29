@@ -2,7 +2,8 @@ use std::process::Command;
 use crate::config::{allowed_apps, routines};
 
 pub fn abrir_aplicacion(alias: &str) -> String {
-    let alias = alias.to_lowercase().trim();
+    let alias_owned = alias.to_lowercase();
+    let alias = alias_owned.trim();
     let apps = allowed_apps();
     if !apps.contains_key(alias) {
         return format!(
@@ -78,7 +79,8 @@ pub fn abrir_aplicacion(alias: &str) -> String {
 }
 
 pub fn ejecutar_rutina(nombre: &str) -> String {
-    let nombre = nombre.to_lowercase().trim();
+    let nombre_owned = nombre.to_lowercase();
+    let nombre = nombre_owned.trim();
     let rts = routines();
     if let Some(steps) = rts.get(nombre) {
         let mut results = Vec::new();
