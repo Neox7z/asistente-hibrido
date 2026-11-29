@@ -1,45 +1,49 @@
 use std::fs;
-use crate::config::{HOME, WORKSPACE};
+use crate::config::{resolve_user_alias, WORKSPACE};
 use crate::security::{resolve_safe_path, sanitize_filename, ensure_parent_allowed, default_workspace};
 
 pub fn crear_archivo(nombre_archivo: &str, contenido: &str, subcarpeta: &str) -> String {
     let safe_name = match sanitize_filename(nombre_archivo) {
         Ok(n) => n,
-        Err(e) => return format!("❌ {}", e),
+        Err(e) => return format!("Nombre invalido: {}", e),
     };
 
-    let sub = subcarpeta.trim().replace('\\', "/");
-    let sub_lower = sub.to_lowercase();
-
-    let base = if sub_lower == "documents" || sub_lower == "documentos" {
-        HOME.join("Documents")
-    } else if sub_lower == "desktop" || sub_lower == "escritorio" {
-        HOME.join("Desktop")
-    } else if sub_lower == "downloads" || sub_lower == "descargas" {
-        HOME.join("Downloads")
-    } else if sub_lower == "workspace" || sub_lower == "workspace_asistente" || sub_lower == "." {
-        WORKSPACE.clone()
+    let sub = subcarpeta.trim();
+    let base_str = if sub.is_empty() {
+        "documents".to_string()
     } else {
-        HOME.join("Documents").join(&sub)
+        resolve_user_alias(sub)
     };
 
-    let target_dir = match resolve_safe_path(&base.to_string_lossy()) {
+    let base = match resolve_safe_path(&base_str) {
         Ok(p) => p,
-        Err(_) => default_workspace(),
+        Err(_) => {
+            // ultimo recurso: workspace
+            WORKSPACE.clone()
+        }
     };
 
-    if let Err(e) = fs::create_dir_all(&target_dir) {
-        return format!("❌ No se pudo crear el directorio: {}", e);
+    if let Err(e) = fs::create_dir_all(&base) {
+        return format!("No se pudo crear el directorio: {}", e);
     }
 
-    let target_path = target_dir.join(&safe_name);
+    let target_path = base.join(&safe_name);
 
     if let Err(e) = ensure_parent_allowed(&target_path) {
-        return format!("❌ {}", e);
+        return format!("{}", e);
     }
 
+    // Si resolve fallo parcialmente, forzar workspace
+    let target_path = if resolve_safe_path(&target_path.to_string_lossy()).is_err() {
+        let wp = default_workspace();
+        let _ = fs::create_dir_all(&wp);
+        wp.join(&safe_name)
+    } else {
+        target_path
+    };
+
     match fs::write(&target_path, contenido) {
-        Ok(_) => format!("✅ Archivo creado: {}", target_path.display()),
-        Err(e) => format!("❌ No se pudo crear el archivo: {}", e),
+        Ok(_) => format!("Archivo creado: {}", target_path.display()),
+        Err(e) => format!("No se pudo crear el archivo: {}", e),
     }
 }

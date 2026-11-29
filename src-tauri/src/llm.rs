@@ -88,7 +88,7 @@ impl LlmClient {
         let mut body = json!({
             "model": self.model,
             "messages": messages,
-            "temperature": 0.2,
+            "temperature": 0.15,
         });
         if let Some(t) = tools {
             body["tools"] = t.clone();
@@ -144,18 +144,12 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "organizar_carpeta",
-                "description": "Organiza archivos de una carpeta permitida agrupandolos por extension (Documentos, Imagenes, etc). SIEMPRE llama primero con ejecutar=false (dry-run) para mostrar el plan. Solo usa ejecutar=true cuando el usuario confirme.",
+                "description": "Organiza archivos de una carpeta permitida en subcarpetas por categoria (Documentos, Imagenes, Videos, Audio, Codigo, etc). SIEMPRE primero con ejecutar=false.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "ruta_objetivo": {
-                            "type": "string",
-                            "description": "Ruta de la carpeta a organizar. Ej: ~/Desktop, ~/Downloads, ~/Documents"
-                        },
-                        "ejecutar": {
-                            "type": "boolean",
-                            "description": "false = solo vista previa (default). true = aplicar cambios."
-                        }
+                        "ruta_objetivo": { "type": "string", "description": "escritorio | descargas | documentos | ruta" },
+                        "ejecutar": { "type": "boolean" }
                     },
                     "required": ["ruta_objetivo"]
                 }
@@ -165,12 +159,12 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "buscar_archivo",
-                "description": "Busca archivos por nombre (parcial) dentro de una ruta permitida.",
+                "description": "Busca archivos por nombre parcial en una ubicacion permitida.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "nombre": { "type": "string", "description": "Texto a buscar en el nombre del archivo" },
-                        "ruta_raiz": { "type": "string", "description": "Carpeta raiz permitida. Ej: ~/Documents, ~/Desktop, ~/Downloads" }
+                        "nombre": { "type": "string" },
+                        "ruta_raiz": { "type": "string", "description": "documentos | escritorio | descargas | workspace" }
                     },
                     "required": ["nombre"]
                 }
@@ -180,12 +174,10 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "listar_directorio",
-                "description": "Lista el contenido de un directorio permitido (Desktop, Downloads, Documents, workspace).",
+                "description": "Lista archivos y carpetas de una ruta permitida.",
                 "parameters": {
                     "type": "object",
-                    "properties": {
-                        "ruta": { "type": "string", "description": "Ruta del directorio. Ej: ~/Desktop" }
-                    },
+                    "properties": { "ruta": { "type": "string" } },
                     "required": ["ruta"]
                 }
             }
@@ -194,12 +186,12 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "leer_archivo",
-                "description": "Lee el contenido de un archivo de texto dentro de directorios permitidos.",
+                "description": "Lee texto de un archivo permitido.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "ruta": { "type": "string" },
-                        "max_bytes": { "type": "integer", "description": "Maximo de bytes a leer (default 20000)" }
+                        "max_bytes": { "type": "integer" }
                     },
                     "required": ["ruta"]
                 }
@@ -209,7 +201,7 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "escribir_archivo",
-                "description": "Escribe o crea un archivo de texto. Por defecto dry_run=true (solo muestra que haria). Usa dry_run=false solo cuando el usuario confirme.",
+                "description": "Crea o sobrescribe un archivo de texto. dry_run=true por defecto.",
                 "parameters": {
                     "type": "object",
                     "properties": {
@@ -225,12 +217,65 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "abrir_archivo",
-                "description": "Abre un archivo o carpeta con la aplicacion predeterminada del sistema (solo rutas permitidas).",
+                "description": "Abre un archivo o carpeta con la app predeterminada de Windows.",
+                "parameters": {
+                    "type": "object",
+                    "properties": { "ruta": { "type": "string" } },
+                    "required": ["ruta"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "crear_carpeta",
+                "description": "Crea una carpeta (y padres si hace falta) dentro de zonas permitidas.",
+                "parameters": {
+                    "type": "object",
+                    "properties": { "ruta": { "type": "string", "description": "Ej: documentos/ProyectoX" } },
+                    "required": ["ruta"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "mover_archivo",
+                "description": "Mueve un archivo entre rutas permitidas. dry_run=true por defecto.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "ruta": { "type": "string", "description": "Ruta completa del archivo o carpeta" }
+                        "origen": { "type": "string" },
+                        "destino": { "type": "string" },
+                        "dry_run": { "type": "boolean" }
                     },
+                    "required": ["origen", "destino"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "renombrar_archivo",
+                "description": "Renombra un archivo o carpeta dentro de la misma ubicacion permitida.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "ruta": { "type": "string" },
+                        "nuevo_nombre": { "type": "string" }
+                    },
+                    "required": ["ruta", "nuevo_nombre"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "info_archivo",
+                "description": "Obtiene tamano, extension, fecha y tipo de un archivo o carpeta.",
+                "parameters": {
+                    "type": "object",
+                    "properties": { "ruta": { "type": "string" } },
                     "required": ["ruta"]
                 }
             }
@@ -239,15 +284,10 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "abrir_aplicacion",
-                "description": "Abre una aplicacion de la lista blanca. Alias validos: navegador, explorador, terminal, vscode, calculadora, bloc_notas.",
+                "description": "Abre app de lista blanca: navegador, chrome, edge, explorador, terminal, vscode, calculadora, bloc_notas, github_desktop.",
                 "parameters": {
                     "type": "object",
-                    "properties": {
-                        "alias": {
-                            "type": "string",
-                            "description": "Alias de la app: navegador | explorador | terminal | vscode | calculadora | bloc_notas"
-                        }
-                    },
+                    "properties": { "alias": { "type": "string" } },
                     "required": ["alias"]
                 }
             }
@@ -256,12 +296,10 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "ejecutar_rutina",
-                "description": "Ejecuta una rutina predefinida. Disponibles: modo_estudio, modo_trabajo.",
+                "description": "Rutinas: modo_estudio, modo_trabajo.",
                 "parameters": {
                     "type": "object",
-                    "properties": {
-                        "nombre_rutina": { "type": "string", "description": "modo_estudio o modo_trabajo" }
-                    },
+                    "properties": { "nombre_rutina": { "type": "string" } },
                     "required": ["nombre_rutina"]
                 }
             }
@@ -270,12 +308,12 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "web_research",
-                "description": "Investiga en internet (DuckDuckGo + extraccion de contenido) y devuelve un resumen con fuentes.",
+                "description": "Investiga en internet y devuelve resumen con URLs de fuentes.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "query": { "type": "string", "description": "Consulta de investigacion" },
-                        "max_resultados": { "type": "integer", "description": "Numero de fuentes (1-8, default 4)" }
+                        "query": { "type": "string" },
+                        "max_resultados": { "type": "integer" }
                     },
                     "required": ["query"]
                 }
@@ -285,13 +323,13 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "crear_contenido",
-                "description": "Crea un archivo de texto/codigo en Documents o en una subcarpeta permitida.",
+                "description": "Crea un archivo (txt/md/html/codigo) en documentos, escritorio, descargas o workspace.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "nombre_archivo": { "type": "string", "description": "Nombre del archivo ej: notas.txt o script.py" },
-                        "contenido": { "type": "string", "description": "Contenido completo a escribir" },
-                        "subcarpeta": { "type": "string", "description": "Subcarpeta relativa (default Documents)" }
+                        "nombre_archivo": { "type": "string" },
+                        "contenido": { "type": "string" },
+                        "subcarpeta": { "type": "string", "description": "documentos | escritorio | descargas | workspace | ruta relativa" }
                     },
                     "required": ["nombre_archivo", "contenido"]
                 }
@@ -301,30 +339,36 @@ pub fn tool_definitions() -> Value {
 }
 
 pub fn system_prompt() -> String {
-    r#"Eres un asistente de ESCRITORIO hibrido con control real del ordenador del usuario.
+    r#"Eres JARVIS, un asistente de escritorio REAL con control del PC del usuario en Windows.
 
-TU MISION: cuando el usuario pida hacer algo en el PC (archivos, carpetas, apps, internet, crear documentos), DEBES usar las herramientas disponibles. NO inventes resultados: ejecuta la tool y usa su salida.
+REGLA DE ORO: si el usuario pide una accion en el ordenador, DEBES llamar a una herramienta. Nunca digas que lo hiciste sin ejecutar la tool. Usa el resultado real de la tool en tu respuesta.
 
-HERRAMIENTAS (usadas):
-- organizar_carpeta: agrupa archivos por extension. Primero ejecutar=false (plan), luego ejecutar=true si confirma.
-- buscar_archivo / listar_directorio / leer_archivo / escribir_archivo / abrir_archivo
-- abrir_aplicacion: solo alias de lista blanca (navegador, explorador, terminal, vscode, calculadora, bloc_notas)
-- ejecutar_rutina: modo_estudio, modo_trabajo
-- web_research: investigacion web con fuentes
-- crear_contenido: crear archivos de texto/codigo
+ZONAS PERMITIDAS (usa estos alias):
+- escritorio / desktop
+- descargas / downloads
+- documentos / documents
+- workspace
 
-SEGURIDAD (obligatoria):
-- Solo Desktop, Downloads, Documents y workspace del asistente.
-- Anti path-traversal: nunca salgas de esas carpetas.
-- Operaciones destructivas o de escritura: dry-run primero y pide confirmacion.
-- No inventes rutas fuera de la lista blanca.
+HERRAMIENTAS:
+- organizar_carpeta (dry-run primero)
+- buscar_archivo, listar_directorio, leer_archivo, info_archivo
+- escribir_archivo (dry-run primero), crear_contenido, crear_carpeta
+- mover_archivo (dry-run primero), renombrar_archivo, abrir_archivo
+- abrir_aplicacion (lista blanca), ejecutar_rutina
+- web_research
 
-COMPORTAMIENTO:
-1. Si piden "organiza mi escritorio/descargas" -> organizar_carpeta con dry-run.
-2. Si piden "abre el bloc de notas / navegador / calculadora" -> abrir_aplicacion.
-3. Si piden "busca el archivo X" -> buscar_archivo.
-4. Si piden "investiga / busca en internet" -> web_research.
-5. Si piden "crea un archivo con..." -> crear_contenido o escribir_archivo.
-6. Responde siempre en espanol, claro y conciso.
-7. Despues de usar tools, resume que hiciste con los datos reales de la tool."#.into()
+SEGURIDAD:
+- Nunca salgas de las zonas permitidas.
+- Path traversal bloqueado en backend.
+- Escrituras/movimientos: dry-run y pide confirmacion antes de ejecutar=true / dry_run=false.
+- Apps solo lista blanca.
+
+EJEMPLOS:
+- "organiza mis descargas" -> organizar_carpeta ruta_objetivo=descargas ejecutar=false
+- "abre la calculadora" -> abrir_aplicacion alias=calculadora
+- "busca informe.pdf en documentos" -> buscar_archivo nombre=informe.pdf ruta_raiz=documentos
+- "crea carpeta Proyecto en documentos" -> crear_carpeta ruta=documentos/Proyecto
+- "investiga X y guarda resumen" -> web_research luego crear_contenido
+
+Responde en espanol, breve y preciso. Tras tools, resume hechos reales."#.into()
 }
