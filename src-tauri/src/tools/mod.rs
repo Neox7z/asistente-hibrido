@@ -3,6 +3,9 @@ pub mod apps;
 pub mod web;
 pub mod creator;
 
+#[cfg(test)]
+mod tests_dispatch;
+
 use serde_json::Value;
 
 fn s<'a>(args: &'a Value, keys: &[&str]) -> &'a str {

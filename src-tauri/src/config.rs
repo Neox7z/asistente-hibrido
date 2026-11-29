@@ -29,7 +29,6 @@ pub fn allowed_dirs() -> Vec<PathBuf> {
     }
     dirs.push(WORKSPACE.clone());
 
-    // Fallbacks en ingles y espanol por si known folders fallan
     for name in [
         "Desktop",
         "Escritorio",
@@ -58,32 +57,63 @@ pub fn allowed_dirs() -> Vec<PathBuf> {
     dirs
 }
 
-/// Resuelve alias amigables (~/Desktop, escritorio, descargas, documentos, workspace).
+fn alias_root(name: &str) -> Option<PathBuf> {
+    match name.to_lowercase().as_str() {
+        "desktop" | "escritorio" => dirs::desktop_dir(),
+        "downloads" | "descargas" => dirs::download_dir(),
+        "documents" | "documentos" => dirs::document_dir(),
+        "workspace" => Some(WORKSPACE.clone()),
+        "home" => Some(HOME.clone()),
+        _ => None,
+    }
+}
+
+/// Resuelve alias amigables y prefijos:
+/// - escritorio, descargas, documentos, workspace
+/// - documentos/Proyecto -> <Documentos>/Proyecto
+/// - ~/Desktop/foo
 pub fn resolve_user_alias(ruta: &str) -> String {
-    let t = ruta.trim();
-    let lower = t.to_lowercase();
-    if t.is_empty() || t == "~" || lower == "home" {
+    let t = ruta.trim().replace('\\', "/");
+    if t.is_empty() || t == "~" {
         return HOME.display().to_string();
     }
-    let mapped = match lower.as_str() {
-        "desktop" | "escritorio" | "~/desktop" | "~/escritorio" => dirs::desktop_dir(),
-        "downloads" | "descargas" | "~/downloads" | "~/descargas" => dirs::download_dir(),
-        "documents" | "documentos" | "~/documents" | "~/documentos" => dirs::document_dir(),
-        "workspace" | "~/workspace" => Some(WORKSPACE.clone()),
-        _ => None,
-    };
-    if let Some(p) = mapped {
-        return p.display().to_string();
-    }
-    if let Some(rest) = t.strip_prefix("~/") .or_else(|| t.strip_prefix("~/")) {
+
+    // ~/rest
+    if let Some(rest) = t.strip_prefix("~/") {
+        let rest = rest.trim_start_matches('/');
+        if rest.is_empty() {
+            return HOME.display().to_string();
+        }
+        // ~/documentos/x or ~/Desktop/x
+        let mut parts = rest.splitn(2, '/');
+        let first = parts.next().unwrap_or("");
+        let tail = parts.next();
+        if let Some(root) = alias_root(first) {
+            return match tail {
+                Some(tail) if !tail.is_empty() => root.join(tail).display().to_string(),
+                _ => root.display().to_string(),
+            };
+        }
         return HOME.join(rest).display().to_string();
     }
-    if let Some(rest) = t.strip_prefix("~") {
-        if rest.starts_with('/') || rest.starts_with('\\') {
-            return HOME.join(&rest[1..]).display().to_string();
-        }
+
+    // absolute windows/unix paths left as-is
+    if t.starts_with('/') || (t.len() > 2 && t.as_bytes()[1] == b':') {
+        return t.replace('/', std::path::MAIN_SEPARATOR_STR);
     }
-    t.to_string()
+
+    // alias or alias/subpath
+    let mut parts = t.splitn(2, '/');
+    let first = parts.next().unwrap_or("");
+    let tail = parts.next();
+    if let Some(root) = alias_root(first) {
+        return match tail {
+            Some(tail) if !tail.is_empty() => root.join(tail).display().to_string(),
+            _ => root.display().to_string(),
+        };
+    }
+
+    t.replace('/', std::path::MAIN_SEPARATOR_STR)
 }
 
 pub fn file_categories() -> HashMap<&'static str, Vec<&'static str>> {
@@ -143,7 +173,6 @@ pub fn category_for_ext(ext: &str) -> &'static str {
     "Otros"
 }
 
-/// Apps en lista blanca. Valor = comando o ruta relativa resoluble.
 pub fn allowed_apps() -> HashMap<&'static str, &'static str> {
     HashMap::from([
         ("navegador", "browser"),
@@ -193,3 +222,32 @@ pub const IGNORED_DIRS: &[&str] = &[
     "$RECYCLE.BIN",
     "System Volume Information",
 ];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn category_pdf_and_py() {
+        assert_eq!(category_for_ext("pdf"), "Documentos");
+        assert_eq!(category_for_ext(".PDF"), "Documentos");
+        assert_eq!(category_for_ext("py"), "Codigo");
+        assert_eq!(category_for_ext("xyz"), "Otros");
+    }
+
+    #[test]
+    fn alias_exact_and_nested() {
+        let a = resolve_user_alias("workspace");
+        assert!(a.contains("AsistenteHibrido_Workspace") || a.contains("workspace"));
+        let nested = resolve_user_alias("workspace/sub/demo.txt");
+        assert!(nested.contains("demo.txt"));
+        assert!(nested.contains("sub") || nested.contains("AsistenteHibrido_Workspace"));
+    }
+
+    #[test]
+    fn allowed_apps_whitelist() {
+        assert!(allowed_apps().contains_key("calculadora"));
+        assert!(!allowed_apps().contains_key("powershell"));
+        assert!(!allowed_apps().contains_key("cmd"));
+    }
+}
