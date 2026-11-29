@@ -1,26 +1,14 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Default capabilities for the assistant",
+  "description": "Default capabilities",
   "windows": ["main"],
   "permissions": [
     "core:default",
     "core:event:default",
     "core:window:default",
     "core:app:default",
-    "shell:allow-open",
-    {
-      "identifier": "allow-custom-commands",
-      "commands": {
-        "allow": [
-          "send_message",
-          "confirm_organize",
-          "get_status",
-          "get_settings",
-          "save_api_settings",
-          "has_api_key"
-        ]
-      }
-    }
+    "core:path:default",
+    "shell:allow-open"
   ]
 }
