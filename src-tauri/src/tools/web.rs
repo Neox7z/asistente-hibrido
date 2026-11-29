@@ -1,72 +1,58 @@
-use reqwest;
+use reqwest::Client;
 use scraper::{Html, Selector};
-use crate::config::MAX_CONTENT_CHARS_PER_SOURCE;
+use std::time::Duration;
 
-fn decode_ddg_url(raw: &str) -> String {
-    if let Some(idx) = raw.find("uddg=") {
-        let encoded = &raw[idx + 5..];
-        let end = encoded.find('&').unwrap_or(encoded.len());
-        let part = &encoded[..end];
-        return urlencoding::decode(part)
-            .map(|s| s.into_owned())
-            .unwrap_or_else(|_| part.to_string());
-    }
-    raw.to_string()
-}
+const MAX_CONTENT_CHARS_PER_SOURCE: usize = 2500;
+const USER_AGENT: &str = "Mozilla/5.0 (compatible; AsistenteHibrido/0.1; +https://github.com/Neox7z/asistente-hibrido)";
 
 pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> String {
-    let max_r = max_resultados.clamp(1, 6);
-    let client = match reqwest::Client::builder()
-        .timeout(std::time::Duration::from_secs(20))
-        .user_agent("Mozilla/5.0 (compatible; AsistenteEscritorio/1.0)")
+    let max = max_resultados.clamp(1, 8);
+    let client = match Client::builder()
+        .timeout(Duration::from_secs(25))
+        .user_agent(USER_AGENT)
+        .redirect(reqwest::redirect::Policy::limited(5))
         .build()
     {
         Ok(c) => c,
-        Err(e) => return format!("Error creando cliente HTTP: {}", e),
+        Err(e) => return format!("No se pudo crear cliente HTTP: {}", e),
     };
 
-    let search_url = format!(
-        "https://html.duckduckgo.com/html/?q={}",
-        urlencoding::encode(consulta)
-    );
+    let q = urlencoding::encode(consulta);
+    let search_url = format!("https://html.duckduckgo.com/html/?q={}", q);
 
     let html = match client.get(&search_url).send().await {
-        Ok(r) => match r.text().await {
+        Ok(resp) => match resp.text().await {
             Ok(t) => t,
-            Err(e) => return format!("Error leyendo respuesta de busqueda: {}", e),
+            Err(e) => return format!("Error leyendo resultados: {}", e),
         },
-        Err(e) => return format!("Error de busqueda: {}. Intenta de nuevo mas tarde.", e),
+        Err(e) => return format!("Error de red al buscar: {}", e),
     };
 
     let document = Html::parse_document(&html);
-    let result_selector = match Selector::parse("div.result") {
+    let result_sel = match Selector::parse("div.result") {
         Ok(s) => s,
-        Err(_) => return "Error parseando resultados de busqueda.".to_string(),
+        Err(_) => return "No se pudo parsear resultados de busqueda.".to_string(),
     };
-    let title_sel = Selector::parse("a.result__a").unwrap_or_else(|_| Selector::parse("a").unwrap());
-    let snippet_sel = Selector::parse("a.result__snippet").unwrap_or_else(|_| Selector::parse("div").unwrap());
+    let title_sel = Selector::parse("a.result__a").ok();
+    let snippet_sel = Selector::parse("a.result__snippet, div.result__snippet").ok();
 
     let mut sources: Vec<(String, String, String)> = Vec::new();
-
-    for result in document.select(&result_selector).take(max_r * 3) {
-        if sources.len() >= max_r {
-            break;
-        }
-        let title = result
-            .select(&title_sel)
-            .next()
+    for result in document.select(&result_sel).take(max) {
+        let title = title_sel
+            .as_ref()
+            .and_then(|s| result.select(s).next())
             .map(|e| e.text().collect::<String>().trim().to_string())
-            .unwrap_or_else(|| "Sin titulo".to_string());
-        let raw_url = result
-            .select(&title_sel)
-            .next()
+            .unwrap_or_else(|| "(sin titulo)".to_string());
+        let raw_url = title_sel
+            .as_ref()
+            .and_then(|s| result.select(s).next())
             .and_then(|e| e.value().attr("href"))
             .unwrap_or("")
             .to_string();
         let url = decode_ddg_url(&raw_url);
-        let snippet = result
-            .select(&snippet_sel)
-            .next()
+        let snippet = snippet_sel
+            .as_ref()
+            .and_then(|s| result.select(s).next())
             .map(|e| e.text().collect::<String>().trim().to_string())
             .unwrap_or_default();
 
@@ -93,7 +79,7 @@ pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> Strin
         }
         if text.len() > MAX_CONTENT_CHARS_PER_SOURCE {
             text = text.chars().take(MAX_CONTENT_CHARS_PER_SOURCE).collect();
-            text.push('…');
+            text.push('\u{2026}');
         }
 
         consolidated.push_str(&format!(
@@ -102,11 +88,26 @@ pub async fn investigar_internet(consulta: &str, max_resultados: usize) -> Strin
             title,
             url,
             text,
-            "\u2500".repeat(50)
+            "\u{2500}".repeat(50)
         ));
     }
 
     consolidated
+}
+
+fn decode_ddg_url(raw: &str) -> String {
+    if let Some(idx) = raw.find("uddg=") {
+        let rest = &raw[idx + 5..];
+        let end = rest.find('&').unwrap_or(rest.len());
+        let encoded = &rest[..end];
+        return urlencoding::decode(encoded)
+            .map(|s| s.into_owned())
+            .unwrap_or_else(|_| encoded.to_string());
+    }
+    if raw.starts_with("http://") || raw.starts_with("https://") {
+        return raw.to_string();
+    }
+    raw.to_string()
 }
 
 fn extract_main_text(html: &str) -> String {
