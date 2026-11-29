@@ -7,6 +7,7 @@ pub mod creator;
 mod tests_dispatch;
 
 use serde_json::Value;
+use crate::memory;
 
 fn s<'a>(args: &'a Value, keys: &[&str]) -> &'a str {
     for k in keys {
@@ -107,8 +108,24 @@ pub async fn dispatch(name: &str, arguments: &str) -> String {
             let sub = if sub.is_empty() { "Documents" } else { sub };
             creator::crear_archivo(nombre, contenido, sub)
         }
+        "memory_remember" => {
+            let kind = s(&args, &["kind", "tipo"]);
+            let text = s(&args, &["text", "nota", "content"]);
+            match memory::remember(kind, text) {
+                Ok(m) => m,
+                Err(e) => format!("Memoria: {}", e),
+            }
+        }
+        "memory_clear" => {
+            let kind = s(&args, &["kind", "tipo"]);
+            let k = if kind.is_empty() { None } else { Some(kind) };
+            match memory::clear(k) {
+                Ok(m) => m,
+                Err(e) => format!("Memoria: {}", e),
+            }
+        }
         _ => format!(
-            "Herramienta desconocida: {}. Disponibles: organizar_carpeta, buscar_archivo, listar_directorio, leer_archivo, escribir_archivo, abrir_archivo, crear_carpeta, mover_archivo, renombrar_archivo, info_archivo, abrir_aplicacion, ejecutar_rutina, web_research, crear_contenido",
+            "Herramienta desconocida: {}. Disponibles: organizar_carpeta, buscar_archivo, listar_directorio, leer_archivo, escribir_archivo, abrir_archivo, crear_carpeta, mover_archivo, renombrar_archivo, info_archivo, abrir_aplicacion, ejecutar_rutina, web_research, crear_contenido, memory_remember, memory_clear",
             name
         ),
     }
