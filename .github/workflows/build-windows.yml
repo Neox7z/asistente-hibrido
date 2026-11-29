@@ -23,8 +23,10 @@ jobs:
       - name: Setup Rust
         uses: dtolnay/rust-toolchain@stable
 
-      - name: Install frontend deps
-        run: npm install
+      - name: Install frontend deps and expand sources
+        run: |
+          npm install
+          node scripts/expand-sources.js
 
       - name: Build Tauri (MSI + NSIS)
         uses: tauri-apps/tauri-action@v0
