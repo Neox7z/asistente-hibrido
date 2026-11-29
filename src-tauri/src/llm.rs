@@ -140,235 +140,42 @@ impl LlmClient {
 
 pub fn tool_definitions() -> Value {
     json!([
-        {
-            "type": "function",
-            "function": {
-                "name": "organizar_carpeta",
-                "description": "Organiza archivos de una carpeta permitida en subcarpetas por categoria (Documentos, Imagenes, Videos, Audio, Codigo, etc). SIEMPRE primero con ejecutar=false.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "ruta_objetivo": { "type": "string", "description": "escritorio | descargas | documentos | ruta" },
-                        "ejecutar": { "type": "boolean" }
-                    },
-                    "required": ["ruta_objetivo"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "buscar_archivo",
-                "description": "Busca archivos por nombre parcial en una ubicacion permitida.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "nombre": { "type": "string" },
-                        "ruta_raiz": { "type": "string", "description": "documentos | escritorio | descargas | workspace" }
-                    },
-                    "required": ["nombre"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "listar_directorio",
-                "description": "Lista archivos y carpetas de una ruta permitida.",
-                "parameters": {
-                    "type": "object",
-                    "properties": { "ruta": { "type": "string" } },
-                    "required": ["ruta"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "leer_archivo",
-                "description": "Lee texto de un archivo permitido.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "ruta": { "type": "string" },
-                        "max_bytes": { "type": "integer" }
-                    },
-                    "required": ["ruta"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "escribir_archivo",
-                "description": "Crea o sobrescribe un archivo de texto. dry_run=true por defecto.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "ruta": { "type": "string" },
-                        "contenido": { "type": "string" },
-                        "dry_run": { "type": "boolean" }
-                    },
-                    "required": ["ruta", "contenido"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "abrir_archivo",
-                "description": "Abre un archivo o carpeta con la app predeterminada de Windows.",
-                "parameters": {
-                    "type": "object",
-                    "properties": { "ruta": { "type": "string" } },
-                    "required": ["ruta"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "crear_carpeta",
-                "description": "Crea una carpeta (y padres si hace falta) dentro de zonas permitidas.",
-                "parameters": {
-                    "type": "object",
-                    "properties": { "ruta": { "type": "string", "description": "Ej: documentos/ProyectoX" } },
-                    "required": ["ruta"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "mover_archivo",
-                "description": "Mueve un archivo entre rutas permitidas. dry_run=true por defecto.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "origen": { "type": "string" },
-                        "destino": { "type": "string" },
-                        "dry_run": { "type": "boolean" }
-                    },
-                    "required": ["origen", "destino"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "renombrar_archivo",
-                "description": "Renombra un archivo o carpeta dentro de la misma ubicacion permitida.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "ruta": { "type": "string" },
-                        "nuevo_nombre": { "type": "string" }
-                    },
-                    "required": ["ruta", "nuevo_nombre"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "info_archivo",
-                "description": "Obtiene tamano, extension, fecha y tipo de un archivo o carpeta.",
-                "parameters": {
-                    "type": "object",
-                    "properties": { "ruta": { "type": "string" } },
-                    "required": ["ruta"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "abrir_aplicacion",
-                "description": "Abre app de lista blanca: navegador, chrome, edge, explorador, terminal, vscode, calculadora, bloc_notas, github_desktop.",
-                "parameters": {
-                    "type": "object",
-                    "properties": { "alias": { "type": "string" } },
-                    "required": ["alias"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "ejecutar_rutina",
-                "description": "Rutinas: modo_estudio, modo_trabajo.",
-                "parameters": {
-                    "type": "object",
-                    "properties": { "nombre_rutina": { "type": "string" } },
-                    "required": ["nombre_rutina"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "web_research",
-                "description": "Investiga en internet y devuelve resumen con URLs de fuentes.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "query": { "type": "string" },
-                        "max_resultados": { "type": "integer" }
-                    },
-                    "required": ["query"]
-                }
-            }
-        },
-        {
-            "type": "function",
-            "function": {
-                "name": "crear_contenido",
-                "description": "Crea un archivo (txt/md/html/codigo) en documentos, escritorio, descargas o workspace.",
-                "parameters": {
-                    "type": "object",
-                    "properties": {
-                        "nombre_archivo": { "type": "string" },
-                        "contenido": { "type": "string" },
-                        "subcarpeta": { "type": "string", "description": "documentos | escritorio | descargas | workspace | ruta relativa" }
-                    },
-                    "required": ["nombre_archivo", "contenido"]
-                }
-            }
-        }
+        {"type":"function","function":{"name":"organizar_carpeta","description":"Organiza archivos por categoria. Primero ejecutar=false.","parameters":{"type":"object","properties":{"ruta_objetivo":{"type":"string"},"ejecutar":{"type":"boolean"}},"required":["ruta_objetivo"]}}},
+        {"type":"function","function":{"name":"buscar_archivo","description":"Busca archivos por nombre en zona permitida.","parameters":{"type":"object","properties":{"nombre":{"type":"string"},"ruta_raiz":{"type":"string"}},"required":["nombre"]}}},
+        {"type":"function","function":{"name":"listar_directorio","description":"Lista contenido de carpeta permitida.","parameters":{"type":"object","properties":{"ruta":{"type":"string"}},"required":["ruta"]}}},
+        {"type":"function","function":{"name":"leer_archivo","description":"Lee archivo de texto permitido.","parameters":{"type":"object","properties":{"ruta":{"type":"string"},"max_bytes":{"type":"integer"}},"required":["ruta"]}}},
+        {"type":"function","function":{"name":"escribir_archivo","description":"Escribe archivo. dry_run=true por defecto.","parameters":{"type":"object","properties":{"ruta":{"type":"string"},"contenido":{"type":"string"},"dry_run":{"type":"boolean"}},"required":["ruta","contenido"]}}},
+        {"type":"function","function":{"name":"abrir_archivo","description":"Abre archivo/carpeta con app del sistema.","parameters":{"type":"object","properties":{"ruta":{"type":"string"}},"required":["ruta"]}}},
+        {"type":"function","function":{"name":"crear_carpeta","description":"Crea carpeta en zona permitida.","parameters":{"type":"object","properties":{"ruta":{"type":"string"}},"required":["ruta"]}}},
+        {"type":"function","function":{"name":"mover_archivo","description":"Mueve archivo. dry_run=true por defecto.","parameters":{"type":"object","properties":{"origen":{"type":"string"},"destino":{"type":"string"},"dry_run":{"type":"boolean"}},"required":["origen","destino"]}}},
+        {"type":"function","function":{"name":"renombrar_archivo","description":"Renombra archivo/carpeta.","parameters":{"type":"object","properties":{"ruta":{"type":"string"},"nuevo_nombre":{"type":"string"}},"required":["ruta","nuevo_nombre"]}}},
+        {"type":"function","function":{"name":"info_archivo","description":"Metadata de archivo.","parameters":{"type":"object","properties":{"ruta":{"type":"string"}},"required":["ruta"]}}},
+        {"type":"function","function":{"name":"abrir_aplicacion","description":"App whitelist: navegador,chrome,edge,explorador,terminal,vscode,calculadora,bloc_notas,github_desktop.","parameters":{"type":"object","properties":{"alias":{"type":"string"}},"required":["alias"]}}},
+        {"type":"function","function":{"name":"ejecutar_rutina","description":"modo_estudio | modo_trabajo","parameters":{"type":"object","properties":{"nombre_rutina":{"type":"string"}},"required":["nombre_rutina"]}}},
+        {"type":"function","function":{"name":"web_research","description":"Investigacion web con fuentes/URLs.","parameters":{"type":"object","properties":{"query":{"type":"string"},"max_resultados":{"type":"integer"}},"required":["query"]}}},
+        {"type":"function","function":{"name":"crear_contenido","description":"Crea documento txt/md/html/codigo en zona permitida.","parameters":{"type":"object","properties":{"nombre_archivo":{"type":"string"},"contenido":{"type":"string"},"subcarpeta":{"type":"string"}},"required":["nombre_archivo","contenido"]}}},
+        {"type":"function","function":{"name":"memory_remember","description":"Guarda preferencia o nota de proyecto en memoria local (sin secretos).","parameters":{"type":"object","properties":{"kind":{"type":"string","description":"preference|project|session"},"text":{"type":"string"}},"required":["kind","text"]}}},
+        {"type":"function","function":{"name":"memory_clear","description":"Borra memoria local.","parameters":{"type":"object","properties":{"kind":{"type":"string"}}}}}
     ])
 }
 
 pub fn system_prompt() -> String {
-    r#"Eres JARVIS, un asistente de escritorio REAL con control del PC del usuario en Windows.
+    r#"Eres Neox G, un agente de escritorio inteligente con control real de Windows.
 
-REGLA DE ORO: si el usuario pide una accion en el ordenador, DEBES llamar a una herramienta. Nunca digas que lo hiciste sin ejecutar la tool. Usa el resultado real de la tool en tu respuesta.
+CICLO: UNDERSTAND → PLAN (solo si es complejo) → EXECUTE tools → OBSERVE resultado+verify → RECOVER si fallo → COMPLETE.
 
-ZONAS PERMITIDAS (usa estos alias):
-- escritorio / desktop
-- descargas / downloads
-- documentos / documents
-- workspace
+REGLA DE ORO: nunca afirmes haber creado/movido/abierto/investigado algo sin haber llamado a la tool y leido su resultado (incluye lineas [verify:...]).
 
-HERRAMIENTAS:
-- organizar_carpeta (dry-run primero)
-- buscar_archivo, listar_directorio, leer_archivo, info_archivo
-- escribir_archivo (dry-run primero), crear_contenido, crear_carpeta
-- mover_archivo (dry-run primero), renombrar_archivo, abrir_archivo
-- abrir_aplicacion (lista blanca), ejecutar_rutina
-- web_research
+ZONAS: escritorio, descargas, documentos, workspace (aliases ES/EN).
 
-SEGURIDAD:
-- Nunca salgas de las zonas permitidas.
-- Path traversal bloqueado en backend.
-- Escrituras/movimientos: dry-run y pide confirmacion antes de ejecutar=true / dry_run=false.
-- Apps solo lista blanca.
+RIESGO:
+- Bajo: listar, buscar, leer, web_research, crear en workspace/documentos nuevos.
+- Medio: mover, renombrar, organizar, sobrescribir → dry-run primero y pide confirmacion.
+- Alto: no disponible (sin shell arbitrario, sin borrar).
 
-EJEMPLOS:
-- "organiza mis descargas" -> organizar_carpeta ruta_objetivo=descargas ejecutar=false
-- "abre la calculadora" -> abrir_aplicacion alias=calculadora
-- "busca informe.pdf en documentos" -> buscar_archivo nombre=informe.pdf ruta_raiz=documentos
-- "crea carpeta Proyecto en documentos" -> crear_carpeta ruta=documentos/Proyecto
-- "investiga X y guarda resumen" -> web_research luego crear_contenido
+HERRAMIENTAS: organizar_carpeta, buscar_archivo, listar_directorio, leer_archivo, escribir_archivo, abrir_archivo, crear_carpeta, mover_archivo, renombrar_archivo, info_archivo, abrir_aplicacion, ejecutar_rutina, web_research, crear_contenido, memory_remember, memory_clear.
 
-Responde en espanol, breve y preciso. Tras tools, resume hechos reales."#.into()
+Para tareas multi-paso (investigar + guardar, organizar + resumir): encadena tools y al final entrega un informe breve con hechos verificados.
+
+Responde en espanol, claro y profesional."#.into()
 }
