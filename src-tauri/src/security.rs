@@ -1,19 +1,21 @@
 use std::path::{Path, PathBuf, Component};
+use std::fs;
 use thiserror::Error;
 use crate::config::{allowed_dirs, WORKSPACE};
 
 #[derive(Error, Debug)]
 pub enum SecurityError {
-    #[error("Ruta vacia no permitida")]
+    #[error("Ruta vacía no permitida")]
     EmptyPath,
     #[error("Path traversal detectado: {0}")]
     PathTraversal(String),
-    #[error("Acceso denegado. La ruta '{0}' esta fuera de los directorios autorizados")]
+    #[error("Acceso denegado. La ruta '{0}' está fuera de los directorios autorizados")]
     OutsideAllowed(String),
-    #[error("Nombre de archivo invalido")]
+    #[error("Nombre de archivo inválido")]
     InvalidFilename,
 }
 
+/// Resuelve una ruta de forma segura incluso si el destino aún no existe.
 pub fn resolve_safe_path(user_path: &str) -> Result<PathBuf, SecurityError> {
     let trimmed = user_path.trim();
     if trimmed.is_empty() {
@@ -81,6 +83,18 @@ pub fn resolve_safe_path(user_path: &str) -> Result<PathBuf, SecurityError> {
 
 pub fn is_path_allowed(path: &Path) -> bool {
     resolve_safe_path(&path.to_string_lossy()).is_ok()
+}
+
+/// Move that works across filesystems (copy + remove fallback).
+pub fn safe_move(src: &Path, dest: &Path) -> Result<(), String> {
+    match fs::rename(src, dest) {
+        Ok(()) => Ok(()),
+        Err(_) => {
+            fs::copy(src, dest).map_err(|e| format!("copy failed: {}", e))?;
+            fs::remove_file(src).map_err(|e| format!("remove after copy failed: {}", e))?;
+            Ok(())
+        }
+    }
 }
 
 pub fn sanitize_filename(name: &str) -> Result<String, SecurityError> {

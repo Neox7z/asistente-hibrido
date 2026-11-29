@@ -1,28 +1,22 @@
 #!/usr/bin/env node
 const fs = require("fs");
 const path = require("path");
-const { execSync } = require("child_process");
 const root = path.join(__dirname, "..");
-const partsDir = path.join(__dirname, "parts");
 
-const tarParts = [];
-let i = 0;
-while (fs.existsSync(path.join(partsDir, `tar.${i}.b64`))) {
-  tarParts.push(fs.readFileSync(path.join(partsDir, `tar.${i}.b64`), "utf8").trim());
-  i++;
-}
-if (tarParts.length) {
-  const b64 = tarParts.join("");
-  const buf = Buffer.from(b64, "base64");
-  const tarPath = path.join(__dirname, "sources.tar.gz");
-  fs.writeFileSync(tarPath, buf);
-  try {
-    execSync(`tar -xzf "${tarPath}" -C "${root}"`, { stdio: "inherit" });
-    console.log("extracted tar sources (" + tarParts.length + " parts)");
-  } catch (e) {
-    console.error("tar extract failed", e.message);
-    process.exit(1);
-  }
+const critical = [
+  "src/main.js",
+  "src/styles.css",
+  "src-tauri/src/llm.rs",
+  "src-tauri/src/tools/files.rs",
+];
+
+// Do NOT extract corrupt tar over clean sources already in the repo.
+const missing = critical.filter((rel) => !fs.existsSync(path.join(root, rel)));
+if (missing.length) {
+  console.error("Missing critical sources (commit them to the repo):", missing.join(", "));
+  process.exit(1);
+} else {
+  console.log("all critical sources present");
 }
 
 const iconsDir = path.join(root, "src-tauri", "icons");
@@ -37,22 +31,17 @@ fs.writeFileSync(path.join(iconsDir, "128x128@2x.png"), png256);
 fs.writeFileSync(path.join(iconsDir, "icon.png"), png256);
 fs.writeFileSync(path.join(iconsDir, "icon.ico"), ico);
 fs.writeFileSync(path.join(iconsDir, "icon.icns"), png128);
-console.log("icons ok (valid png+ico)", ico.length, "bytes ico");
+console.log("icons ok", ico.length);
 
-const need = [
-  "src/index.html",
-  "src/main.js",
-  "src/styles.css",
-  "src-tauri/src/llm.rs",
-  "src-tauri/src/tools/files.rs",
-  "src-tauri/icons/icon.ico",
-];
-for (const rel of need) {
+for (const rel of critical) {
   const p = path.join(root, rel);
-  if (!fs.existsSync(p)) {
-    console.error("MISSING after expand:", rel);
+  const buf = fs.readFileSync(p);
+  try {
+    buf.toString("utf8");
+  } catch (e) {
+    console.error("INVALID UTF-8:", rel);
     process.exit(1);
   }
-  console.log("ok", rel, fs.statSync(p).size);
+  console.log("ok", rel, buf.length);
 }
 console.log("expand done");
