@@ -37,11 +37,14 @@ pub async fn run_agent(
 
     let tools_def = llm::tool_definitions();
 
-    let _ = app.emit("agent-event", AgentEvent {
-        kind: "status".into(),
-        content: "thinking".into(),
-        extra: None,
-    });
+    let _ = app.emit(
+        "agent-event",
+        AgentEvent {
+            kind: "status".into(),
+            content: "thinking".into(),
+            extra: None,
+        },
+    );
 
     for _ in 0..MAX_TOOL_ITERATIONS {
         let (content, tool_calls) = llm
@@ -50,63 +53,81 @@ pub async fn run_agent(
             .map_err(|e| e.to_string())?;
 
         if let Some(calls) = tool_calls {
-            messages.push(ChatMessage {
-                role: "assistant".into(),
-                content: content.clone(),
-                tool_calls: Some(calls.clone()),
-                tool_call_id: None,
-                name: None,
-            });
-
-            for tc in calls {
-                let name = tc.function.name.clone();
-                let args = tc.function.arguments.clone();
-
-                let _ = app.emit("agent-event", AgentEvent {
-                    kind: "tool".into(),
-                    content: name.clone(),
-                    extra: Some(serde_json::json!({ "arguments": args })),
+            if calls.is_empty() {
+                // some APIs return empty array instead of null
+            } else {
+                messages.push(ChatMessage {
+                    role: "assistant".into(),
+                    content: content.clone(),
+                    tool_calls: Some(calls.clone()),
+                    tool_call_id: None,
+                    name: None,
                 });
 
-                let result = tools::dispatch(&name, &args).await;
+                for tc in calls {
+                    let name = tc.function.name.clone();
+                    let args = tc.function.arguments.clone();
 
-                if result.starts_with("PLAN_ORGANIZACION|") {
-                    let _ = app.emit("agent-event", AgentEvent {
-                        kind: "plan".into(),
-                        content: result.clone(),
-                        extra: None,
+                    let _ = app.emit(
+                        "agent-event",
+                        AgentEvent {
+                            kind: "tool".into(),
+                            content: name.clone(),
+                            extra: Some(serde_json::json!({ "arguments": args })),
+                        },
+                    );
+
+                    let result = tools::dispatch(&name, &args).await;
+
+                    let preview: String = result.chars().take(400).collect();
+                    let _ = app.emit(
+                        "agent-event",
+                        AgentEvent {
+                            kind: "tool_result".into(),
+                            content: preview,
+                            extra: Some(serde_json::json!({ "tool": name })),
+                        },
+                    );
+
+                    messages.push(ChatMessage {
+                        role: "tool".into(),
+                        content: Some(result),
+                        tool_calls: None,
+                        tool_call_id: Some(tc.id),
+                        name: Some(name),
                     });
                 }
-
-                messages.push(ChatMessage {
-                    role: "tool".into(),
-                    content: Some(result),
-                    tool_calls: None,
-                    tool_call_id: Some(tc.id),
-                    name: Some(name),
-                });
+                continue;
             }
-            continue;
         }
 
         let final_text = content.unwrap_or_else(|| "(sin respuesta)".to_string());
-        let _ = app.emit("agent-event", AgentEvent {
-            kind: "message".into(),
-            content: final_text.clone(),
-            extra: None,
-        });
-        let _ = app.emit("agent-event", AgentEvent {
-            kind: "status".into(),
-            content: "idle".into(),
-            extra: None,
-        });
+        let _ = app.emit(
+            "agent-event",
+            AgentEvent {
+                kind: "message".into(),
+                content: final_text.clone(),
+                extra: None,
+            },
+        );
+        let _ = app.emit(
+            "agent-event",
+            AgentEvent {
+                kind: "status".into(),
+                content: "idle".into(),
+                extra: None,
+            },
+        );
         return Ok(final_text);
     }
 
-    let _ = app.emit("agent-event", AgentEvent {
-        kind: "error".into(),
-        content: "Se alcanzo el limite de iteraciones de herramientas.".into(),
-        extra: None,
-    });
+    let _ = app.emit(
+        "agent-event",
+        AgentEvent {
+            kind: "error".into(),
+            content: "Se alcanzo el limite de iteraciones de herramientas.".into(),
+            extra: None,
+        },
+    );
     Err("Se alcanzo el limite de iteraciones de herramientas.".into())
 }

@@ -88,7 +88,7 @@ impl LlmClient {
         let mut body = json!({
             "model": self.model,
             "messages": messages,
-            "temperature": 0.3,
+            "temperature": 0.2,
         });
         if let Some(t) = tools {
             body["tools"] = t.clone();
@@ -144,12 +144,18 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "organizar_carpeta",
-                "description": "Organiza archivos de una carpeta por extension. Dry-run por defecto.",
+                "description": "Organiza archivos de una carpeta permitida agrupandolos por extension (Documentos, Imagenes, etc). SIEMPRE llama primero con ejecutar=false (dry-run) para mostrar el plan. Solo usa ejecutar=true cuando el usuario confirme.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "ruta_objetivo": { "type": "string" },
-                        "ejecutar": { "type": "boolean", "default": false }
+                        "ruta_objetivo": {
+                            "type": "string",
+                            "description": "Ruta de la carpeta a organizar. Ej: ~/Desktop, ~/Downloads, ~/Documents"
+                        },
+                        "ejecutar": {
+                            "type": "boolean",
+                            "description": "false = solo vista previa (default). true = aplicar cambios."
+                        }
                     },
                     "required": ["ruta_objetivo"]
                 }
@@ -159,14 +165,14 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "buscar_archivo",
-                "description": "Busca archivos por nombre.",
+                "description": "Busca archivos por nombre (parcial) dentro de una ruta permitida.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "nombre": { "type": "string" },
-                        "ruta_raiz": { "type": "string" }
+                        "nombre": { "type": "string", "description": "Texto a buscar en el nombre del archivo" },
+                        "ruta_raiz": { "type": "string", "description": "Carpeta raiz permitida. Ej: ~/Documents, ~/Desktop, ~/Downloads" }
                     },
-                    "required": ["nombre", "ruta_raiz"]
+                    "required": ["nombre"]
                 }
             }
         },
@@ -174,10 +180,12 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "listar_directorio",
-                "description": "Lista contenido de un directorio permitido.",
+                "description": "Lista el contenido de un directorio permitido (Desktop, Downloads, Documents, workspace).",
                 "parameters": {
                     "type": "object",
-                    "properties": { "ruta": { "type": "string" } },
+                    "properties": {
+                        "ruta": { "type": "string", "description": "Ruta del directorio. Ej: ~/Desktop" }
+                    },
                     "required": ["ruta"]
                 }
             }
@@ -186,12 +194,12 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "leer_archivo",
-                "description": "Lee archivo de texto permitido.",
+                "description": "Lee el contenido de un archivo de texto dentro de directorios permitidos.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "ruta": { "type": "string" },
-                        "max_bytes": { "type": "integer", "default": 20000 }
+                        "max_bytes": { "type": "integer", "description": "Maximo de bytes a leer (default 20000)" }
                     },
                     "required": ["ruta"]
                 }
@@ -201,13 +209,13 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "escribir_archivo",
-                "description": "Escribe archivo. dry_run=true por defecto.",
+                "description": "Escribe o crea un archivo de texto. Por defecto dry_run=true (solo muestra que haria). Usa dry_run=false solo cuando el usuario confirme.",
                 "parameters": {
                     "type": "object",
                     "properties": {
                         "ruta": { "type": "string" },
                         "contenido": { "type": "string" },
-                        "dry_run": { "type": "boolean", "default": true }
+                        "dry_run": { "type": "boolean" }
                     },
                     "required": ["ruta", "contenido"]
                 }
@@ -216,12 +224,45 @@ pub fn tool_definitions() -> Value {
         {
             "type": "function",
             "function": {
-                "name": "abrir_aplicacion",
-                "description": "Abre una aplicacion permitida.",
+                "name": "abrir_archivo",
+                "description": "Abre un archivo o carpeta con la aplicacion predeterminada del sistema (solo rutas permitidas).",
                 "parameters": {
                     "type": "object",
-                    "properties": { "nombre": { "type": "string" } },
-                    "required": ["nombre"]
+                    "properties": {
+                        "ruta": { "type": "string", "description": "Ruta completa del archivo o carpeta" }
+                    },
+                    "required": ["ruta"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "abrir_aplicacion",
+                "description": "Abre una aplicacion de la lista blanca. Alias validos: navegador, explorador, terminal, vscode, calculadora, bloc_notas.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "alias": {
+                            "type": "string",
+                            "description": "Alias de la app: navegador | explorador | terminal | vscode | calculadora | bloc_notas"
+                        }
+                    },
+                    "required": ["alias"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "ejecutar_rutina",
+                "description": "Ejecuta una rutina predefinida. Disponibles: modo_estudio, modo_trabajo.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "nombre_rutina": { "type": "string", "description": "modo_estudio o modo_trabajo" }
+                    },
+                    "required": ["nombre_rutina"]
                 }
             }
         },
@@ -229,10 +270,13 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "web_research",
-                "description": "Investiga en la web.",
+                "description": "Investiga en internet (DuckDuckGo + extraccion de contenido) y devuelve un resumen con fuentes.",
                 "parameters": {
                     "type": "object",
-                    "properties": { "query": { "type": "string" } },
+                    "properties": {
+                        "query": { "type": "string", "description": "Consulta de investigacion" },
+                        "max_resultados": { "type": "integer", "description": "Numero de fuentes (1-8, default 4)" }
+                    },
                     "required": ["query"]
                 }
             }
@@ -241,15 +285,15 @@ pub fn tool_definitions() -> Value {
             "type": "function",
             "function": {
                 "name": "crear_contenido",
-                "description": "Crea contenido de texto/codigo.",
+                "description": "Crea un archivo de texto/codigo en Documents o en una subcarpeta permitida.",
                 "parameters": {
                     "type": "object",
                     "properties": {
-                        "tipo": { "type": "string" },
-                        "instruccion": { "type": "string" },
-                        "ruta_destino": { "type": "string" }
+                        "nombre_archivo": { "type": "string", "description": "Nombre del archivo ej: notas.txt o script.py" },
+                        "contenido": { "type": "string", "description": "Contenido completo a escribir" },
+                        "subcarpeta": { "type": "string", "description": "Subcarpeta relativa (default Documents)" }
                     },
-                    "required": ["tipo", "instruccion"]
+                    "required": ["nombre_archivo", "contenido"]
                 }
             }
         }
@@ -257,5 +301,30 @@ pub fn tool_definitions() -> Value {
 }
 
 pub fn system_prompt() -> String {
-    "Eres un asistente de escritorio hibrido seguro. Usas herramientas solo en directorios permitidos. Para cambios, usa dry-run primero. Responde en espanol, claro y conciso.".into()
+    r#"Eres un asistente de ESCRITORIO hibrido con control real del ordenador del usuario.
+
+TU MISION: cuando el usuario pida hacer algo en el PC (archivos, carpetas, apps, internet, crear documentos), DEBES usar las herramientas disponibles. NO inventes resultados: ejecuta la tool y usa su salida.
+
+HERRAMIENTAS (usadas):
+- organizar_carpeta: agrupa archivos por extension. Primero ejecutar=false (plan), luego ejecutar=true si confirma.
+- buscar_archivo / listar_directorio / leer_archivo / escribir_archivo / abrir_archivo
+- abrir_aplicacion: solo alias de lista blanca (navegador, explorador, terminal, vscode, calculadora, bloc_notas)
+- ejecutar_rutina: modo_estudio, modo_trabajo
+- web_research: investigacion web con fuentes
+- crear_contenido: crear archivos de texto/codigo
+
+SEGURIDAD (obligatoria):
+- Solo Desktop, Downloads, Documents y workspace del asistente.
+- Anti path-traversal: nunca salgas de esas carpetas.
+- Operaciones destructivas o de escritura: dry-run primero y pide confirmacion.
+- No inventes rutas fuera de la lista blanca.
+
+COMPORTAMIENTO:
+1. Si piden "organiza mi escritorio/descargas" -> organizar_carpeta con dry-run.
+2. Si piden "abre el bloc de notas / navegador / calculadora" -> abrir_aplicacion.
+3. Si piden "busca el archivo X" -> buscar_archivo.
+4. Si piden "investiga / busca en internet" -> web_research.
+5. Si piden "crea un archivo con..." -> crear_contenido o escribir_archivo.
+6. Responde siempre en espanol, claro y conciso.
+7. Despues de usar tools, resume que hiciste con los datos reales de la tool."#.into()
 }
