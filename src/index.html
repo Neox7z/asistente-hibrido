@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Asistente de Escritorio Hibrido</title>
+  <title>Neox G — Intelligent Desktop Agent</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -11,14 +11,17 @@
     <header class="header">
       <div class="logo">
         <span class="logo-dot"></span>
-        <h1>Asistente Hibrido</h1>
+        <div class="logo-text">
+          <h1>Neox G</h1>
+          <span class="logo-sub">Intelligent Desktop Agent</span>
+        </div>
       </div>
       <div class="header-controls">
         <label class="voice-toggle">
           <input type="checkbox" id="voiceToggle" />
-          <span class="toggle-label">Voz del asistente: <strong id="voiceState">OFF</strong></span>
+          <span class="toggle-label">Voz: <strong id="voiceState">OFF</strong></span>
         </label>
-        <button id="settingsBtn" class="settings-btn" title="Configuracion API">⚙</button>
+        <button id="settingsBtn" class="settings-btn" title="Configuracion">⚙</button>
       </div>
     </header>
 
@@ -38,7 +41,7 @@
           <path d="M12 14c1.66 0 3-1.34 3-3V5c0-1.66-1.34-3-3-3S9 3.34 9 5v6c0 1.66 1.34 3 3 3zm5.3-3c0 3-2.54 5.1-5.3 5.1S6.7 14 6.7 11H5c0 3.41 2.72 6.23 6 6.72V21h2v-3.28c3.28-.49 6-3.31 6-6.72h-1.7z"/>
         </svg>
       </button>
-      <input type="text" id="userInput" placeholder="Escribe tu mensaje o usa el microfono..." autocomplete="off" />
+      <input type="text" id="userInput" placeholder="Pide a Neox G una tarea..." autocomplete="off" />
       <button id="sendBtn" class="send-btn">Enviar</button>
     </footer>
   </div>
@@ -57,10 +60,18 @@
 
   <div id="settingsModal" class="modal hidden">
     <div class="modal-content">
-      <h2>Configuracion de API</h2>
-      <p class="hint">Obten una clave gratuita en <a href="https://build.nvidia.com" target="_blank" rel="noopener">build.nvidia.com</a>. Se guarda solo en este equipo.</p>
-      <label class="field-label">API Key (nvapi-...)</label>
-      <input type="password" id="apiKeyInput" class="field-input" placeholder="nvapi-..." autocomplete="off" />
+      <h2>Configuracion Neox G</h2>
+      <p class="hint">Proveedores compatibles con API estilo OpenAI: NVIDIA NIM, OpenAI, OpenRouter, Ollama local. La clave se guarda solo en este equipo.</p>
+      <label class="field-label">Proveedor</label>
+      <select id="providerInput" class="field-input">
+        <option value="nvidia">NVIDIA NIM</option>
+        <option value="openai">OpenAI</option>
+        <option value="openrouter">OpenRouter</option>
+        <option value="ollama">Ollama (local)</option>
+        <option value="custom">Custom URL</option>
+      </select>
+      <label class="field-label">API Key</label>
+      <input type="password" id="apiKeyInput" class="field-input" placeholder="API key" autocomplete="off" />
       <label class="field-label">Base URL</label>
       <input type="text" id="baseUrlInput" class="field-input" value="https://integrate.api.nvidia.com/v1" />
       <label class="field-label">Modelo</label>
