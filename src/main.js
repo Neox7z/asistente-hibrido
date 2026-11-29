@@ -11,7 +11,7 @@ let analyser = null;
 let micStream = null;
 let volumeLevel = 0;
 let animFrameVol = null;
-/** @type {'idle'|'thinking'|'listening'|'speaking'|'tool'} */
+/** @type {string} */
 let sphereState = "idle";
 
 const chatEl = document.getElementById("chatMessages");
@@ -28,8 +28,22 @@ const closeSettingsBtn = document.getElementById("cancelSettings");
 const apiKeyInput = document.getElementById("apiKeyInput");
 const baseUrlInput = document.getElementById("baseUrlInput");
 const modelInput = document.getElementById("modelInput");
+const providerInput = document.getElementById("providerInput");
 const canvas = document.getElementById("sphereCanvas");
 const ctx = canvas ? canvas.getContext("2d") : null;
+
+const PROVIDER_PRESETS = {
+  nvidia: {
+    url: "https://integrate.api.nvidia.com/v1",
+    model: "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  },
+  openai: { url: "https://api.openai.com/v1", model: "gpt-4o-mini" },
+  openrouter: {
+    url: "https://openrouter.ai/api/v1",
+    model: "openai/gpt-4o-mini",
+  },
+  ollama: { url: "http://127.0.0.1:11434/v1", model: "llama3.2" },
+};
 
 function setStatus(text, ok = true) {
   if (!statusBadge) return;
@@ -67,6 +81,9 @@ async function sendMessage(forcedText) {
     addMessage("assistant", reply);
     if (voiceEnabled && window.speechSynthesis) {
       setSphereState("speaking");
+      try {
+        recognition?.stop();
+      } catch (_) {}
       const u = new SpeechSynthesisUtterance(String(reply));
       u.lang = "es-ES";
       u.onend = () => {
@@ -93,24 +110,32 @@ async function setupAgentEvents() {
       const kind = payload.kind;
       const content = payload.content || "";
       if (kind === "status") {
-        if (content === "thinking") {
-          setStatus("Pensando...");
-          setSphereState("thinking");
-        } else if (content === "idle") {
-          setStatus("Listo");
-          if (!isListening) setSphereState("idle");
+        const map = {
+          thinking: ["Pensando...", "thinking"],
+          planning: ["Planificando...", "planning"],
+          executing: ["Ejecutando...", "executing"],
+          verifying: ["Verificando...", "verifying"],
+          idle: ["Listo", "idle"],
+        };
+        const m = map[content];
+        if (m) {
+          setStatus(m[0]);
+          if (!(content === "idle" && isListening)) setSphereState(m[1]);
         }
       } else if (kind === "tool") {
-        setStatus("Herramienta: " + content);
+        setStatus("Tool: " + content);
         setSphereState("tool");
-        addMessage("system", "⚙️ Ejecutando: " + content);
+        addMessage("system", "⚙️ " + content);
       } else if (kind === "tool_result") {
-        const short = String(content).slice(0, 220);
-        addMessage("system", "✓ Resultado: " + short + (content.length > 220 ? "…" : ""));
+        const short = String(content).slice(0, 240);
+        addMessage(
+          "system",
+          "✓ " + short + (content.length > 240 ? "…" : "")
+        );
       } else if (kind === "error") {
         setStatus("Error", false);
         addMessage("system", content);
-        setSphereState("idle");
+        setSphereState("error");
       }
     });
   } catch (e) {
@@ -122,7 +147,7 @@ function setupMic() {
   if (!("webkitSpeechRecognition" in window || "SpeechRecognition" in window)) {
     if (micBtn) {
       micBtn.disabled = true;
-      micBtn.title = "Reconocimiento de voz no disponible en este WebView";
+      micBtn.title = "STT no disponible en este WebView";
     }
     return;
   }
@@ -176,7 +201,6 @@ async function startVolume() {
     tick();
   } catch (e) {
     volumeLevel = 0;
-    console.warn("volume analysis unavailable", e);
   }
 }
 
@@ -199,7 +223,7 @@ function toggleMic() {
   if (!recognition) {
     addMessage(
       "system",
-      "El reconocimiento de voz (Web Speech) no está disponible en este entorno. Puedes escribir en el chat."
+      "STT (Web Speech) no está disponible aquí. Usa el chat de texto — Neox G controla el PC igual."
     );
     return;
   }
@@ -250,12 +274,19 @@ function stateBoost() {
   switch (sphereState) {
     case "thinking":
       return 0.35;
+    case "planning":
+      return 0.4;
     case "listening":
       return 0.25 + volumeLevel * 1.4;
     case "speaking":
       return 0.45;
     case "tool":
+    case "executing":
       return 0.55;
+    case "verifying":
+      return 0.5;
+    case "error":
+      return 0.3;
     default:
       return 0.08;
   }
@@ -265,12 +296,19 @@ function stateColor() {
   switch (sphereState) {
     case "thinking":
       return [96, 165, 250];
+    case "planning":
+      return [125, 211, 252];
     case "listening":
       return [34, 211, 238];
     case "speaking":
       return [167, 139, 250];
     case "tool":
+    case "executing":
       return [52, 211, 153];
+    case "verifying":
+      return [250, 204, 21];
+    case "error":
+      return [248, 113, 113];
     default:
       return [56, 189, 248];
   }
@@ -318,6 +356,7 @@ async function openSettings() {
     if (modelInput)
       modelInput.value =
         s.openai_model || "nvidia/nemotron-3.5-super-vl-120b-a12b";
+    if (providerInput) providerInput.value = s.provider || "nvidia";
   } catch (_) {}
   settingsModal?.classList.remove("hidden");
 }
@@ -326,12 +365,13 @@ async function saveSettings() {
   try {
     await invoke("save_api_settings", {
       settings: {
+        provider: providerInput?.value || "nvidia",
         openai_api_key: apiKeyInput?.value || null,
         openai_base_url: baseUrlInput?.value || null,
         openai_model: modelInput?.value || null,
       },
     });
-    addMessage("system", "Ajustes guardados.");
+    addMessage("system", "Ajustes de Neox G guardados.");
     settingsModal?.classList.add("hidden");
   } catch (e) {
     addMessage("system", "No se pudieron guardar ajustes: " + e);
@@ -356,6 +396,13 @@ function wireUi() {
   closeSettingsBtn?.addEventListener("click", () =>
     settingsModal?.classList.add("hidden")
   );
+  providerInput?.addEventListener("change", () => {
+    const p = PROVIDER_PRESETS[providerInput.value];
+    if (p) {
+      if (baseUrlInput) baseUrlInput.value = p.url;
+      if (modelInput) modelInput.value = p.model;
+    }
+  });
 }
 
 window.addEventListener("resize", resizeCanvas);
@@ -368,6 +415,6 @@ window.addEventListener("DOMContentLoaded", async () => {
   setStatus("Listo");
   addMessage(
     "system",
-    "Asistente listo. Puedo organizar carpetas, buscar/abrir archivos, abrir apps permitidas, investigar en la web y crear archivos. Configura la API key en Ajustes si hace falta."
+    "Neox G listo. Agente con tools reales, verificación y memoria local. Configura proveedor + API key en ⚙."
   );
 });
