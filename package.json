@@ -6,7 +6,9 @@
     "tauri": "tauri",
     "dev": "tauri dev",
     "build": "tauri build",
-    "tauri:build": "tauri build"
+    "tauri:build": "tauri build",
+    "prebuild": "node scripts/expand-sources.js",
+    "postinstall": "node scripts/expand-sources.js"
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2"
