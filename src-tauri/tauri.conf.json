@@ -1,8 +1,8 @@
 {
   "$schema": "https://schema.tauri.app/config/2",
-  "productName": "Asistente Escritorio",
-  "version": "0.1.0",
-  "identifier": "com.asistente.escritorio",
+  "productName": "Neox G",
+  "version": "0.2.0",
+  "identifier": "com.neoxg.desktop",
   "build": {
     "frontendDist": "../src",
     "devUrl": "http://localhost:1420",
@@ -14,9 +14,9 @@
     "windows": [
       {
         "label": "main",
-        "title": "Asistente de Escritorio Hibrido",
-        "width": 1100,
-        "height": 750,
+        "title": "Neox G — Intelligent Desktop Agent",
+        "width": 1120,
+        "height": 760,
         "minWidth": 900,
         "minHeight": 600,
         "resizable": true,

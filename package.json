@@ -1,7 +1,8 @@
 {
-  "name": "asistente-escritorio",
-  "version": "0.1.0",
+  "name": "neox-g",
+  "version": "0.2.0",
   "private": true,
+  "description": "Neox G — Intelligent Desktop Agent",
   "scripts": {
     "tauri": "tauri",
     "dev": "tauri dev",
