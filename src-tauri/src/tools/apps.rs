@@ -4,6 +4,24 @@ use crate::config::{allowed_apps, routines};
 pub fn abrir_aplicacion(alias: &str) -> String {
     let alias_owned = alias.to_lowercase();
     let alias = alias_owned.trim();
+
+    // Normalizar variantes de voz/texto
+    let alias = match alias {
+        "visual studio code" | "vs code" | "visual studio" => "vscode",
+        "navegador web" | "browser" | "chrome" | "google chrome" => {
+            if alias == "chrome" || alias == "google chrome" {
+                "chrome"
+            } else {
+                "navegador"
+            }
+        }
+        "explorador de archivos" | "file explorer" | "explorer" => "explorador",
+        "bloc de notas" | "notepad" => "bloc_notas",
+        "github desktop" | "github" => "github_desktop",
+        "calc" | "calculator" => "calculadora",
+        other => other,
+    };
+
     let apps = allowed_apps();
     if !apps.contains_key(alias) {
         return format!(
@@ -16,13 +34,39 @@ pub fn abrir_aplicacion(alias: &str) -> String {
     #[cfg(target_os = "windows")]
     {
         let result = match alias {
-            "navegador" => Command::new("cmd").args(["/C", "start", ""]).spawn(),
+            "navegador" => Command::new("cmd")
+                .args(["/C", "start", "", "https://"])
+                .spawn(),
+            "chrome" => Command::new("cmd")
+                .args(["/C", "start", "", "chrome"])
+                .spawn()
+                .or_else(|_| Command::new("chrome").spawn()),
+            "edge" => Command::new("msedge").spawn().or_else(|_| {
+                Command::new("cmd")
+                    .args(["/C", "start", "", "msedge"])
+                    .spawn()
+            }),
+            "firefox" => Command::new("firefox").spawn(),
             "explorador" => Command::new("explorer").arg(".").spawn(),
-            "terminal" => Command::new("wt").spawn().or_else(|_| Command::new("cmd").spawn()),
-            "vscode" => Command::new("code").spawn(),
+            "terminal" => Command::new("wt")
+                .spawn()
+                .or_else(|_| Command::new("cmd").spawn()),
+            "vscode" | "code" => Command::new("code").spawn().or_else(|_| {
+                Command::new("cmd")
+                    .args(["/C", "start", "", "code"])
+                    .spawn()
+            }),
             "calculadora" => Command::new("calc").spawn(),
-            "bloc_notas" => Command::new("notepad").spawn(),
-            _ => return format!("Alias no implementado: {}", alias),
+            "bloc_notas" | "notepad" => Command::new("notepad").spawn(),
+            "github" | "github_desktop" => Command::new("cmd")
+                .args(["/C", "start", "", "github"])
+                .spawn()
+                .or_else(|_| {
+                    Command::new(r"C:\Users\Public\Desktop\GitHub Desktop.lnk")
+                        .spawn()
+                        .or_else(|_| Command::new("github-desktop").spawn())
+                }),
+            _ => return format!("Alias no implementado en Windows: {}", alias),
         };
         return match result {
             Ok(_) => format!("Aplicacion '{}' lanzada.", alias),
@@ -33,14 +77,25 @@ pub fn abrir_aplicacion(alias: &str) -> String {
     #[cfg(target_os = "macos")]
     {
         let result = match alias {
-            "navegador" => Command::new("open").arg("-a").arg("Safari").spawn()
-                .or_else(|_| Command::new("open").arg("https://").spawn()),
+            "navegador" | "chrome" => Command::new("open")
+                .arg("-a")
+                .arg("Google Chrome")
+                .spawn()
+                .or_else(|_| Command::new("open").arg("-a").arg("Safari").spawn()),
             "explorador" => Command::new("open").arg(".").spawn(),
             "terminal" => Command::new("open").arg("-a").arg("Terminal").spawn(),
-            "vscode" => Command::new("code").spawn()
-                .or_else(|_| Command::new("open").arg("-a").arg("Visual Studio Code").spawn()),
+            "vscode" | "code" => Command::new("code").spawn().or_else(|_| {
+                Command::new("open")
+                    .arg("-a")
+                    .arg("Visual Studio Code")
+                    .spawn()
+            }),
             "calculadora" => Command::new("open").arg("-a").arg("Calculator").spawn(),
-            "bloc_notas" => Command::new("open").arg("-a").arg("TextEdit").spawn(),
+            "bloc_notas" | "notepad" => Command::new("open").arg("-a").arg("TextEdit").spawn(),
+            "github" | "github_desktop" => Command::new("open")
+                .arg("-a")
+                .arg("GitHub Desktop")
+                .spawn(),
             _ => return format!("Alias no implementado: {}", alias),
         };
         return match result {
@@ -52,18 +107,19 @@ pub fn abrir_aplicacion(alias: &str) -> String {
     #[cfg(target_os = "linux")]
     {
         let result = match alias {
-            "navegador" => Command::new("xdg-open").arg("about:blank").spawn()
-                .or_else(|_| Command::new("xdg-open").arg("https://").spawn()),
+            "navegador" | "chrome" => Command::new("xdg-open").arg("https://").spawn(),
             "explorador" => Command::new("xdg-open").arg(".").spawn(),
-            "terminal" => Command::new("x-terminal-emulator").spawn()
-                .or_else(|_| Command::new("gnome-terminal").spawn())
-                .or_else(|_| Command::new("konsole").spawn()),
-            "vscode" => Command::new("code").spawn(),
-            "calculadora" => Command::new("gnome-calculator").spawn()
+            "terminal" => Command::new("x-terminal-emulator")
+                .spawn()
+                .or_else(|_| Command::new("gnome-terminal").spawn()),
+            "vscode" | "code" => Command::new("code").spawn(),
+            "calculadora" => Command::new("gnome-calculator")
+                .spawn()
                 .or_else(|_| Command::new("kcalc").spawn()),
-            "bloc_notas" => Command::new("gedit").spawn()
-                .or_else(|_| Command::new("kate").spawn())
-                .or_else(|_| Command::new("nano").spawn()),
+            "bloc_notas" | "notepad" => Command::new("gedit")
+                .spawn()
+                .or_else(|_| Command::new("kate").spawn()),
+            "github" | "github_desktop" => Command::new("github-desktop").spawn(),
             _ => return format!("Alias no implementado: {}", alias),
         };
         return match result {
