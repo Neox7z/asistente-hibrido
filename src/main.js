@@ -21,18 +21,18 @@ const voiceState = document.getElementById("voiceState");
 const statusBadge = document.getElementById("statusBadge");
 const settingsBtn = document.getElementById("settingsBtn");
 const settingsModal = document.getElementById("settingsModal");
-const saveSettingsBtn = document.getElementById("saveSettingsBtn");
-const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+const saveSettingsBtn = document.getElementById("saveSettings");
+const closeSettingsBtn = document.getElementById("cancelSettings");
 const apiKeyInput = document.getElementById("apiKeyInput");
 const baseUrlInput = document.getElementById("baseUrlInput");
 const modelInput = document.getElementById("modelInput");
-const canvas = document.getElementById("sphere");
+const canvas = document.getElementById("sphereCanvas");
 const ctx = canvas ? canvas.getContext("2d") : null;
 
 function setStatus(text, ok = true) {
   if (!statusBadge) return;
   statusBadge.textContent = text;
-  statusBadge.style.color = ok ? "var(--ok)" : "var(--danger)";
+  statusBadge.style.color = ok ? "#22c55e" : "#ef4444";
 }
 
 function addMessage(role, text) {
@@ -59,7 +59,7 @@ async function sendMessage() {
     history.push({ role: "assistant", content: reply });
     addMessage("assistant", reply);
     if (voiceEnabled && window.speechSynthesis) {
-      const u = new SpeechSynthesisUtterance(reply);
+      const u = new SpeechSynthesisUtterance(String(reply));
       u.lang = "es-ES";
       speechSynthesis.speak(u);
     }
@@ -90,12 +90,13 @@ function setupMic() {
   recognition.onerror = () => {
     isListening = false;
     micBtn?.classList.remove("active");
-    if (voiceState) voiceState.textContent = "Mic error";
+    if (voiceState) voiceState.textContent = "OFF";
   };
   recognition.onend = () => {
     isListening = false;
     micBtn?.classList.remove("active");
     stopVolume();
+    if (voiceState) voiceState.textContent = voiceEnabled ? "ON" : "OFF";
   };
 }
 
@@ -142,35 +143,29 @@ function toggleMic() {
     isListening = false;
     micBtn?.classList.remove("active");
     stopVolume();
-    if (voiceState) voiceState.textContent = "Mic off";
   } else {
     try {
       recognition.start();
       isListening = true;
       micBtn?.classList.add("active");
       startVolume();
-      if (voiceState) voiceState.textContent = "Escuchando...";
+      if (voiceState) voiceState.textContent = "MIC";
     } catch (e) {
       addMessage("system", "No se pudo iniciar el microfono: " + e);
     }
   }
 }
 
-// Particle sphere
 const particles = [];
 const N = 180;
 for (let i = 0; i < N; i++) {
   const theta = Math.random() * Math.PI * 2;
   const phi = Math.acos(2 * Math.random() - 1);
-  particles.push({
-    theta, phi,
-    r: 0.85 + Math.random() * 0.15,
-    speed: 0.002 + Math.random() * 0.004,
-  });
+  particles.push({ theta, phi, r: 0.85 + Math.random() * 0.15, speed: 0.002 + Math.random() * 0.004 });
 }
 
 function resizeCanvas() {
-  if (!canvas) return;
+  if (!canvas || !canvas.parentElement) return;
   const size = Math.min(canvas.parentElement.clientWidth, canvas.parentElement.clientHeight, 420);
   canvas.width = size;
   canvas.height = size;
@@ -182,7 +177,6 @@ function drawSphere() {
   const cx = w / 2, cy = h / 2;
   const baseR = Math.min(w, h) * 0.38 * (1 + volumeLevel * 0.35);
   ctx.clearRect(0, 0, w, h);
-
   const g = ctx.createRadialGradient(cx, cy, baseR * 0.2, cx, cy, baseR * 1.4);
   g.addColorStop(0, "rgba(59,130,246,0.25)");
   g.addColorStop(1, "rgba(11,16,32,0)");
@@ -190,7 +184,6 @@ function drawSphere() {
   ctx.beginPath();
   ctx.arc(cx, cy, baseR * 1.4, 0, Math.PI * 2);
   ctx.fill();
-
   for (const p of particles) {
     p.theta += p.speed * (1 + volumeLevel * 3);
     const x = cx + baseR * p.r * Math.sin(p.phi) * Math.cos(p.theta);
@@ -213,7 +206,7 @@ async function openSettings() {
     if (baseUrlInput) baseUrlInput.value = s.base_url || "https://integrate.api.nvidia.com/v1";
     if (modelInput) modelInput.value = s.model || "nvidia/nemotron-3.5-super-vl-120b-a12b";
   } catch (_) {}
-  settingsModal?.classList.add("open");
+  settingsModal?.classList.remove("hidden");
 }
 
 async function saveSettings() {
@@ -224,7 +217,7 @@ async function saveSettings() {
       model: modelInput?.value || "",
     });
     addMessage("system", "Ajustes guardados.");
-    settingsModal?.classList.remove("open");
+    settingsModal?.classList.add("hidden");
   } catch (e) {
     addMessage("system", "No se pudieron guardar ajustes: " + e);
   }
@@ -241,10 +234,11 @@ function wireUi() {
   micBtn?.addEventListener("click", toggleMic);
   voiceToggle?.addEventListener("change", (e) => {
     voiceEnabled = !!e.target.checked;
+    if (voiceState) voiceState.textContent = voiceEnabled ? "ON" : "OFF";
   });
   settingsBtn?.addEventListener("click", openSettings);
   saveSettingsBtn?.addEventListener("click", saveSettings);
-  closeSettingsBtn?.addEventListener("click", () => settingsModal?.classList.remove("open"));
+  closeSettingsBtn?.addEventListener("click", () => settingsModal?.classList.add("hidden"));
 }
 
 window.addEventListener("resize", resizeCanvas);
